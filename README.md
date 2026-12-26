@@ -91,7 +91,6 @@ Nexus-VR/
 │   ├── app/src/main/.../renderer/  # GLES SBS stereo + barrel distortion renderer & VR Activity
 │   └── app/src/test/               # JUnit unit tests (protocol, tracking, controllers, video)
 ├── assets/                         # Brand logos & artwork
-├── Memory/                         # Engineering session history & architecture decisions
 ├── protocol/                       # PROTOCOL_SPEC.md (binary + JSON packet specifications)
 ├── tools/                          # Standalone Python protocol mock test host
 └── windows/

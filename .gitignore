@@ -46,6 +46,9 @@ windows/NexusVR.Desktop/BundleArtifacts/
 # Keep gradle wrapper jar
 !android/gradle/wrapper/gradle-wrapper.jar
 
+# Local memory bank (keep off public remote)
+Memory/
+
 # OS & temporary artifacts
 .DS_Store
 Thumbs.db
