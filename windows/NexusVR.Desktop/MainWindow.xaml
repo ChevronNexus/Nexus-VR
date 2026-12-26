@@ -1,0 +1,500 @@
+<Window
+    x:Class="NexusVR.Desktop.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:NexusVR.Desktop.Controls"
+    Title="Nexus VR Desktop — Virtual Control Environment">
+
+    <Grid Background="{StaticResource NexusBgBrush}">
+        <NavigationView
+            x:Name="NavView"
+            IsBackButtonVisible="Collapsed"
+            IsSettingsVisible="False"
+            OpenPaneLength="216"
+            PaneDisplayMode="Left"
+            SelectionChanged="NavView_SelectionChanged"
+            Background="{StaticResource NexusBgBrush}">
+
+            <NavigationView.PaneHeader>
+                <Border Margin="12,12,12,8" Padding="12" CornerRadius="16" Background="#070A10" BorderBrush="#1E293B" BorderThickness="1">
+                    <StackPanel Spacing="6">
+                        <Image Source="ms-appx:///Assets/NVR_Logo.jpg" Height="54" Stretch="Uniform" />
+                        <TextBlock Text="NEXUS VR • BENTO HOST" FontSize="10" FontWeight="Bold" Foreground="#38BDF8" HorizontalAlignment="Center" CharacterSpacing="60" />
+                    </StackPanel>
+                </Border>
+            </NavigationView.PaneHeader>
+
+            <NavigationView.MenuItems>
+                <NavigationViewItem Content="Home" Tag="home" IsSelected="True">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE80F;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Controllers" Tag="controllers">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE7FC;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="SteamVR &amp; Optics" Tag="steamvr">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xF19E;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="3D Environment" Tag="environment">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE809;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Streaming" Tag="streaming">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE714;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="System &amp; Diagnostics" Tag="system">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE713;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.MenuItems>
+
+            <Grid Padding="22,16,22,18">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Persistent Bento Header Bar -->
+                <Grid Grid.Row="0" Margin="0,0,0,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="2">
+                        <TextBlock x:Name="HeaderTitle" Text="Control Center" FontSize="22" FontWeight="Bold" Foreground="#EAF0F8" />
+                        <TextBlock x:Name="HeaderSubtitle" Text="Chevron Nexus • Local-First PC VR Bento Host" FontSize="12" Foreground="#94A3B8" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <Border CornerRadius="16" Padding="12,6" Background="#0D121C" BorderBrush="#222E42" BorderThickness="1">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Ellipse x:Name="TopStatusDot" Width="8" Height="8" Fill="#F59E0B" VerticalAlignment="Center" />
+                                <TextBlock x:Name="TopStatusText" Text="Listening • Waiting for Android" FontSize="12" FontWeight="SemiBold" Foreground="#EAF0F8" MaxWidth="300" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Border>
+                        <Button x:Name="TopStartVrBtn" Content="Start VR" Click="StartVrButton_Click" Background="#2B8DFF" Foreground="White" FontWeight="Bold" Padding="18,7" CornerRadius="12" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- 1. BENTO GRID HOME DASHBOARD -->
+                <ScrollViewer x:Name="SectionHome" Grid.Row="1" Visibility="Visible">
+                    <Grid RowSpacing="14">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <!-- BENTO ROW 0: Asymmetric Hero Tile (2*) + Head Tracking KPI Tile (*) -->
+                        <Grid Grid.Row="0" ColumnSpacing="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Hero Feature Bento -->
+                            <Border Grid.Column="0" Style="{StaticResource BentoHeroTileStyle}">
+                                <Grid ColumnSpacing="16">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Spacing="6" VerticalAlignment="Center">
+                                        <TextBlock Text="NEXUS VR • CONTROL ENVIRONMENT" Style="{StaticResource BentoEyebrowStyle}" />
+                                        <TextBlock x:Name="HomeHeroDevice" Text="No Android Headset Connected" FontSize="22" FontWeight="Bold" Foreground="#EAF0F8" TextWrapping="Wrap" />
+                                        <TextBlock x:Name="HomeHeroSub" Text="Connect via USB-C Tethering or 5 GHz Wi-Fi on port :50500." FontSize="12" Foreground="#94A3B8" TextWrapping="Wrap" />
+                                        <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,6,0,0">
+                                            <Button x:Name="HomeStartVrBtn" Content="Start VR Session" Click="StartVrButton_Click" Background="#2B8DFF" Foreground="White" FontWeight="Bold" Padding="18,9" CornerRadius="12" />
+                                            <Button Content="Open 3D Room" Click="OpenEnvironmentShortcut_Click" Padding="14,9" CornerRadius="12" />
+                                            <Button Content="Fix USB / Wi-Fi Firewall" Click="FixFirewallBtn_Click" Padding="12,9" CornerRadius="12" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <!-- Live Head Pose Bento KPI -->
+                            <Border Grid.Column="1" Style="{StaticResource BentoTileStyle}">
+                                <StackPanel Spacing="6" VerticalAlignment="Center">
+                                    <Grid>
+                                        <TextBlock Text="HEAD TRACKING" Style="{StaticResource BentoEyebrowStyle}" VerticalAlignment="Center" />
+                                        <Button Content="Recenter" Click="RecenterBtn_Click" HorizontalAlignment="Right" Padding="10,3" FontSize="11" CornerRadius="8" />
+                                    </Grid>
+                                    <Border CornerRadius="12" Padding="12,10" Background="{StaticResource NexusWellBrush}" BorderBrush="#1C2638" BorderThickness="1">
+                                        <StackPanel Spacing="3">
+                                            <TextBlock x:Name="HomePoseAngles" Text="Yaw 0° • Pitch 0° • Roll 0°" FontFamily="Consolas" FontSize="14" FontWeight="Bold" Foreground="#EAF0F8" TextWrapping="Wrap" />
+                                            <TextBlock x:Name="HomePacketsCount" Text="Packets Received: 0" FontSize="11" Foreground="#38BDF8" />
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <!-- BENTO ROW 1: 3 Equal Bento Metric Tiles -->
+                        <Grid Grid.Row="1" ColumnSpacing="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.15*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Bento Tile: USB Tethering & LAN -->
+                            <Border Grid.Column="0" Style="{StaticResource BentoTileStyle}">
+                                <StackPanel Spacing="6">
+                                    <Grid>
+                                        <TextBlock Text="USB TETHERING &amp; LINK" Style="{StaticResource BentoEyebrowStyle}" VerticalAlignment="Center" />
+                                        <Button Content="Adapters" Click="OpenSystemShortcut_Click" HorizontalAlignment="Right" Padding="8,2" FontSize="10" CornerRadius="8" />
+                                    </Grid>
+                                    <TextBlock x:Name="HomeConnMethod" Text="USB / 5 GHz Ready" FontSize="15" FontWeight="SemiBold" Foreground="#EAF0F8" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="HomeUsbEndpointText" Text="Detecting Windows USB / LAN IP..." FontFamily="Consolas" FontSize="11" Foreground="#38BDF8" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="HomeConnQuality" Text="Ping: — • Telemetry: 0 Hz" FontSize="12" Foreground="#94A3B8" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Bento Tile: Controllers & Pointer -->
+                            <Border Grid.Column="1" Style="{StaticResource BentoTileStyle}">
+                                <StackPanel Spacing="6">
+                                    <Grid>
+                                        <TextBlock Text="CONTROLLERS &amp; POINTER" Style="{StaticResource BentoEyebrowStyle}" VerticalAlignment="Center" />
+                                        <Button x:Name="HomeControllersToggleBtn" Content="ON" Click="ToggleControllersBtn_Click" HorizontalAlignment="Right" Padding="10,2" FontSize="11" FontWeight="Bold" Background="#16A34A" Foreground="White" CornerRadius="8" />
+                                    </Grid>
+                                    <TextBlock x:Name="HomeControllerStatus" Text="Standby (Touch / HID Ready)" FontSize="15" FontWeight="SemiBold" Foreground="#EAF0F8" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="HomeControllerInputs" Text="Inputs: Idle" FontSize="12" Foreground="#94A3B8" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Bento Tile: Stream & GPU Encoder -->
+                            <Border Grid.Column="2" Style="{StaticResource BentoTileStyle}">
+                                <StackPanel Spacing="6">
+                                    <Grid>
+                                        <TextBlock Text="VIDEO PIPELINE &amp; GPU" Style="{StaticResource BentoEyebrowStyle}" VerticalAlignment="Center" />
+                                        <Button Content="Stream" Click="OpenStreamingShortcut_Click" HorizontalAlignment="Right" Padding="8,2" FontSize="10" CornerRadius="8" />
+                                    </Grid>
+                                    <TextBlock x:Name="HomeStreamingQuality" Text="HEVC • 65 Mbps • 90 Hz" FontSize="15" FontWeight="SemiBold" Foreground="#EAF0F8" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="HomeGpuStatus" Text="Encoder: Inspecting GPU..." FontSize="12" Foreground="#94A3B8" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <!-- BENTO ROW 2: SteamVR Driver (1.6*) + Android Client HMD (1*) -->
+                        <Grid Grid.Row="2" ColumnSpacing="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.6*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0" Style="{StaticResource BentoTileStyle}">
+                                <Grid ColumnSpacing="14">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="STEAMVR RUNTIME &amp; OPENVR DRIVER" Style="{StaticResource BentoEyebrowStyle}" />
+                                        <TextBlock x:Name="HomeSteamVrStatus" Text="Inspecting..." FontSize="16" FontWeight="SemiBold" Foreground="#EAF0F8" TextWrapping="Wrap" />
+                                        <TextBlock x:Name="HomeSteamVrDetail" Text="Checking OpenVR driver status..." FontSize="12" Foreground="#94A3B8" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <Button Content="SteamVR &amp; Optics" Click="OpenSteamVrShortcut_Click" CornerRadius="10" />
+                                        <Button Content="Controllers &amp; Keys" Click="OpenControllersShortcut_Click" Background="#0EA5E9" Foreground="White" FontWeight="SemiBold" CornerRadius="10" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <Border Grid.Column="1" Style="{StaticResource BentoTileStyle}">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="ANDROID HMD CLIENT" Style="{StaticResource BentoEyebrowStyle}" />
+                                    <TextBlock x:Name="HomeAndroidState" Text="Disconnected" FontSize="16" FontWeight="SemiBold" Foreground="#EAF0F8" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="HomeHeadsetRecog" Text="Headset Recognition: Standby" FontSize="12" Foreground="#94A3B8" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </Grid>
+                </ScrollViewer>
+
+                <!-- 2. CONTROLLERS SECTION (Bento Setup Row + Unified Interactive Diagram) -->
+                <ScrollViewer x:Name="SectionControllers" Grid.Row="1" Visibility="Collapsed">
+                    <StackPanel Spacing="14">
+                        <Grid ColumnSpacing="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Left Bento: Pointer & No-Gyro Stick Aim -->
+                            <Border Grid.Column="0" Style="{StaticResource BentoTileStyle}">
+                                <StackPanel Spacing="10">
+                                    <Grid>
+                                        <TextBlock Text="Pointer &amp; Emulation Mode" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <ToggleSwitch x:Name="ControllersEnabledToggle" Header="" OnContent="ON" OffContent="OFF" IsOn="True" Toggled="ControllersEnabledToggle_Toggled" HorizontalAlignment="Right" MinWidth="0" />
+                                    </Grid>
+                                    <TextBlock x:Name="ControllersLiveStatus" Text="Active Buttons: Idle • Left Stick: (0.00, 0.00)" FontSize="12" Foreground="#38BDF8" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <ComboBox x:Name="ControllerMappingBox" Header="Emulation Profile" SelectedIndex="0" SelectionChanged="ControllerSetting_Changed" HorizontalAlignment="Stretch">
+                                            <ComboBoxItem Content="Dual Oculus Touch" />
+                                            <ComboBoxItem Content="HTC Vive Wand" />
+                                            <ComboBoxItem Content="Single 3DoF Gaze" />
+                                        </ComboBox>
+                                        <ComboBox x:Name="DefaultPointerBox" Header="Primary Laser Pointer" SelectedIndex="0" SelectionChanged="ControllerSetting_Changed" HorizontalAlignment="Stretch">
+                                            <ComboBoxItem Content="Right Controller" />
+                                            <ComboBoxItem Content="Left Controller" />
+                                            <ComboBoxItem Content="HMD Gaze Pointer" />
+                                        </ComboBox>
+                                    </Grid>
+                                    <Grid>
+                                        <ToggleSwitch x:Name="RightStickAimToggle" Header="Right-Stick Pointer Aim (No-Gyro Gamepads)" IsOn="True" Toggled="RightStickAimToggle_Toggled" />
+                                        <Button Content="Recenter Pointer" Click="RecenterPointerAim_Click" HorizontalAlignment="Right" VerticalAlignment="Bottom" Padding="10,5" FontSize="12" CornerRadius="10" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Right Bento: PC Gamepad, Gyro & Key Preset -->
+                            <Border Grid.Column="1" Style="{StaticResource BentoTileStyle}">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Text="PC Local Gamepad, Gyro &amp; Presets" FontSize="16" FontWeight="SemiBold" />
+                                    <Border CornerRadius="10" Padding="10" Background="{StaticResource NexusWellBrush}">
+                                        <TextBlock x:Name="PcGamepadSummaryText" Text="Scanning for PC XInput / Switch Pro HID controllers..." FontFamily="Consolas" FontSize="12" Foreground="#EAF0F8" TextWrapping="Wrap" />
+                                    </Border>
+                                    <Grid ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <ComboBox x:Name="KeyMapPresetBox" Header="Quick Key Preset" SelectedIndex="0" SelectionChanged="KeyMapPreset_Changed" HorizontalAlignment="Stretch">
+                                            <ComboBoxItem Content="Standard VR (Default)" Tag="standard" />
+                                            <ComboBoxItem Content="Swap Trigger &lt;-&gt; Grip" Tag="swap_trigger_grip" />
+                                            <ComboBoxItem Content="Swap A/B &lt;-&gt; X/Y" Tag="swap_ab_xy" />
+                                            <ComboBoxItem Content="One-Handed (Y = Recenter)" Tag="one_hand_right" />
+                                        </ComboBox>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
+                                            <Button Content="Calibrate Gyro" Click="CalibratePcGamepad_Click" Background="#0EA5E9" Foreground="White" FontWeight="SemiBold" Padding="12,6" CornerRadius="10" />
+                                            <Button Content="Recenter Gyro" Click="RecenterPcGamepad_Click" Background="#2B8DFF" Foreground="White" FontWeight="SemiBold" Padding="12,6" CornerRadius="10" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock x:Name="KeyMapSummaryText" FontFamily="Consolas" FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <!-- Unified Bento Live Diagram & In-Diagram Key Binding -->
+                        <controls:ControllerLayoutControl x:Name="ControllerLayoutWidget" />
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- 3. STEAMVR & OPTICS BENTO SECTION -->
+                <ScrollViewer x:Name="SectionSteamVr" Grid.Row="1" Visibility="Collapsed">
+                    <StackPanel Spacing="14">
+                        <Grid ColumnSpacing="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0" Style="{StaticResource BentoTileStyle}">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Text="OPENVR DRIVER &amp; STEAMVR" Style="{StaticResource BentoEyebrowStyle}" />
+                                    <TextBlock x:Name="SteamVrDetailsText" Text="Checking SteamVR paths..." FontSize="12" Foreground="#CBD5E1" TextWrapping="Wrap" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button x:Name="RegisterDriverBtn" Content="Register Driver" Click="RegisterSteamVrDriver_Click" Background="#2B8DFF" Foreground="White" FontWeight="SemiBold" CornerRadius="10" />
+                                        <Button x:Name="UnregisterDriverBtn" Content="Unregister" Click="UnregisterSteamVrDriver_Click" CornerRadius="10" />
+                                        <Button x:Name="LaunchSteamVrBtn" Content="Launch SteamVR" Click="LaunchSteamVr_Click" CornerRadius="10" />
+                                        <Button Content="Rescan" Click="RefreshSystemInfo_Click" CornerRadius="10" />
+                                    </StackPanel>
+                                    <TextBlock x:Name="SteamVrActionFeedback" Text="" Foreground="#38BDF8" FontSize="12" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="1" Style="{StaticResource BentoTileStyle}">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Text="VIRTUAL HMD OPTICS &amp; IPC" Style="{StaticResource BentoEyebrowStyle}" />
+                                    <TextBlock x:Name="HeadsetSpecSummary" Text="Resolution: Syncs with Phone • Target: 90 Hz • FoV: 100°" FontSize="12" Foreground="#94A3B8" />
+                                    <ComboBox x:Name="HeadsetProfileBox" Header="Virtual HMD Emulation Profile" SelectedIndex="0" HorizontalAlignment="Stretch">
+                                        <ComboBoxItem Content="Nexus VR Native Smartphone Display" />
+                                        <ComboBoxItem Content="Valve Index Profile (1440x1600)" />
+                                        <ComboBoxItem Content="Quest 3 / Touch Profile" />
+                                    </ComboBox>
+                                    <Slider x:Name="HeadsetFovSlider" Header="Horizontal Field of View (Degrees)" Minimum="80" Maximum="115" Value="100" ValueChanged="HeadsetSetting_Changed" />
+                                    <Border CornerRadius="10" Padding="10" Background="{StaticResource NexusWellBrush}">
+                                        <TextBlock x:Name="SteamVrDriverRuntimeText" Text="Shared Memory IPC: Initializing..." FontFamily="Consolas" FontSize="11" Foreground="#EAF0F8" TextWrapping="Wrap" />
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <Border CornerRadius="16" Padding="16" Background="#0F172A" BorderBrush="#F59E0B" BorderThickness="1">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Flat PC Games &amp; Steam Error Code 83 Fix (RE4 / Modern Warfare / GTA 5)" FontSize="14" FontWeight="SemiBold" Foreground="#FBBF24" />
+                                <TextBlock Text="For non-VR games, close SteamVR and tap &quot;Launch PC VR&quot; on Android for direct Desktop SBS Mirror, OR in Steam right-click the game -> Properties -> uncheck &quot;Use Desktop Game Theatre while SteamVR is active&quot;." FontSize="12" Foreground="#CBD5E1" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- 4. 3D ENVIRONMENT SECTION -->
+                <Grid x:Name="SectionEnvironment" Grid.Row="1" Visibility="Collapsed" ColumnSpacing="14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="300" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Column="0" CornerRadius="18" BorderBrush="{StaticResource NexusBorderBrush}" BorderThickness="1" Background="#090D14">
+                        <WebView2 x:Name="EnvironmentWebView" />
+                    </Border>
+
+                    <ScrollViewer Grid.Column="1">
+                        <Border Style="{StaticResource BentoTileStyle}">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="VIRTUAL ENVIRONMENT" Style="{StaticResource BentoEyebrowStyle}" />
+                                <ComboBox x:Name="RoomThemeBox" Header="Room Theme" SelectedIndex="0" SelectionChanged="EnvSetting_Changed" HorizontalAlignment="Stretch">
+                                    <ComboBoxItem Content="Studio Diorama (3D Room)" Tag="diorama" />
+                                    <ComboBoxItem Content="Cyber Grid Lab" Tag="cyber" />
+                                    <ComboBoxItem Content="Obsidian Void" Tag="void" />
+                                </ComboBox>
+                                <ToggleSwitch x:Name="FirstPersonToggle" Header="1st-Person Headset POV" IsOn="False" Toggled="EnvStereo_Toggled" />
+                                <ToggleSwitch x:Name="StereoAlignToggle" Header="Stereo Alignment Grid" IsOn="False" Toggled="EnvStereo_Toggled" />
+                                <Grid>
+                                    <TextBlock Text="IPD (mm)" FontSize="13" />
+                                    <TextBlock x:Name="IpdValueLabel" Text="63.5 mm" FontSize="12" FontWeight="SemiBold" Foreground="#38BDF8" HorizontalAlignment="Right" />
+                                </Grid>
+                                <Slider x:Name="IpdSlider" Minimum="54" Maximum="74" StepFrequency="0.5" Value="63.5" ValueChanged="EnvSlider_Changed" />
+                                <ComboBox x:Name="TrackingModeBox" Header="Tracking Mode" SelectedIndex="0" SelectionChanged="EnvSetting_Changed" HorizontalAlignment="Stretch">
+                                    <ComboBoxItem Content="3DoF Game Rotation" />
+                                    <ComboBoxItem Content="6DoF Optical (Future)" />
+                                </ComboBox>
+                                <Slider x:Name="CtrlOffsetSlider" Header="Controller Spacing (m)" Minimum="0.20" Maximum="0.65" StepFrequency="0.02" Value="0.34" ValueChanged="EnvSlider_Changed" />
+                                <Slider x:Name="PlayAreaSlider" Header="Play-Area Size (m)" Minimum="1.2" Maximum="3.6" StepFrequency="0.2" Value="2.2" ValueChanged="EnvSlider_Changed" />
+                                <StackPanel Spacing="6" Margin="0,4,0,0">
+                                    <Button Content="Maximize / Toggle Test View" Click="MaximizeEnvBtn_Click" Background="#0EA5E9" Foreground="White" FontWeight="SemiBold" HorizontalAlignment="Stretch" CornerRadius="10" />
+                                    <Button Content="Recenter &amp; Calibrate" Click="RecenterBtn_Click" Background="#2B8DFF" Foreground="White" FontWeight="Bold" HorizontalAlignment="Stretch" CornerRadius="10" />
+                                    <Button Content="Reset Orbit Camera" Click="ResetCamBtn_Click" HorizontalAlignment="Stretch" CornerRadius="10" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </ScrollViewer>
+                </Grid>
+
+                <!-- 5. STREAMING BENTO SECTION -->
+                <ScrollViewer x:Name="SectionStreaming" Grid.Row="1" Visibility="Collapsed">
+                    <Grid ColumnSpacing="14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Column="0" Style="{StaticResource BentoTileStyle}">
+                            <StackPanel Spacing="12">
+                                <TextBlock Text="ENCODER &amp; BITRATE" Style="{StaticResource BentoEyebrowStyle}" />
+                                <ComboBox x:Name="EncoderBox" Header="Hardware Video Encoder" SelectedIndex="0" SelectionChanged="StreamingSetting_Changed" HorizontalAlignment="Stretch">
+                                    <ComboBoxItem Content="NVIDIA NVENC (Hardware)" />
+                                    <ComboBoxItem Content="AMD AMF (Hardware)" />
+                                    <ComboBoxItem Content="Intel QuickSync (QSV)" />
+                                </ComboBox>
+                                <ComboBox x:Name="CodecBox" Header="Video Codec" SelectedIndex="0" SelectionChanged="StreamingSetting_Changed" HorizontalAlignment="Stretch">
+                                    <ComboBoxItem Content="H.265 (HEVC)" />
+                                    <ComboBoxItem Content="H.264 (AVC)" />
+                                    <ComboBoxItem Content="AV1 (RTX 40-Series)" />
+                                </ComboBox>
+                                <Grid>
+                                    <TextBlock Text="Target Bitrate" FontSize="13" />
+                                    <TextBlock x:Name="BitrateLabel" Text="65 Mbps" Foreground="#38BDF8" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                </Grid>
+                                <Slider x:Name="BitrateSlider" Minimum="15" Maximum="150" Value="65" ValueChanged="StreamingSlider_Changed" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="1" Style="{StaticResource BentoTileStyle}">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="WI-FI STABILITY &amp; AUDIO" Style="{StaticResource BentoEyebrowStyle}" />
+                                <ToggleSwitch x:Name="WiFiGuardToggle" Header="Wi-Fi Flicker Guard (35 Mbps Smooth Cap + UDP Pacing)" IsOn="True" Toggled="StreamingToggle_Changed" />
+                                <ToggleSwitch x:Name="DesktopMirrorToggle" Header="Desktop SBS Mirror Fallback (When SteamVR Idle)" IsOn="True" Toggled="StreamingToggle_Changed" />
+                                <ToggleSwitch x:Name="AudioStreamToggle" Header="PC Stereo Audio Stream (WASAPI UDP :50503)" IsOn="True" Toggled="StreamingToggle_Changed" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="2" Style="{StaticResource BentoTileStyle}">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="LIVE PIPELINE TELEMETRY" Style="{StaticResource BentoEyebrowStyle}" />
+                                <Border CornerRadius="12" Padding="12" Background="{StaticResource NexusWellBrush}">
+                                    <TextBlock x:Name="StreamingLiveStatusText" Text="Pipeline: Standby • Connect Android to start UDP :50502/:50503" FontFamily="Consolas" FontSize="12" Foreground="#94A3B8" TextWrapping="Wrap" />
+                                </Border>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </ScrollViewer>
+
+                <!-- 6. SYSTEM & DIAGNOSTICS BENTO SECTION -->
+                <ScrollViewer x:Name="SectionSystem" Grid.Row="1" Visibility="Collapsed">
+                    <StackPanel Spacing="14">
+                        <Grid ColumnSpacing="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0" Style="{StaticResource BentoTileStyle}">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="CONNECTED HEADSET HUB" Style="{StaticResource BentoEyebrowStyle}" />
+                                    <TextBlock x:Name="HubDeviceInfo" Text="Waiting for Android client on :50500..." FontSize="12" Foreground="#CBD5E1" TextWrapping="Wrap" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button x:Name="HostToggleBtn" Content="Restart Host" Click="HostToggleBtn_Click" Background="#2B8DFF" Foreground="White" FontSize="12" CornerRadius="10" />
+                                        <Button Content="Recenter View" Click="RecenterBtn_Click" FontSize="12" CornerRadius="10" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="1" Style="{StaticResource BentoTileStyle}">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="GPU &amp; TRACKING TELEMETRY" Style="{StaticResource BentoEyebrowStyle}" />
+                                    <TextBlock x:Name="PerfGpuDetails" Text="Querying GPU..." FontFamily="Consolas" FontSize="12" Foreground="#EAF0F8" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="PerfStreamDetails" Text="Tracking: 0 Hz • RTT: —" FontFamily="Consolas" FontSize="12" Foreground="#94A3B8" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="2" Style="{StaticResource BentoTileStyle}">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="USB TETHERING &amp; NETWORK" Style="{StaticResource BentoEyebrowStyle}" />
+                                    <TextBlock x:Name="NetworkAdaptersText" FontFamily="Consolas" FontSize="11" Foreground="#CBD5E1" TextWrapping="Wrap" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button Content="Refresh" Click="RefreshSystemInfo_Click" FontSize="12" CornerRadius="10" />
+                                        <Button Content="Open Firewall" Click="FixFirewallBtn_Click" Background="#0EA5E9" Foreground="White" FontSize="12" CornerRadius="10" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <Grid ColumnSpacing="14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.6*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0" Style="{StaticResource BentoTileStyle}">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="HOST EVENT LOG" Style="{StaticResource BentoEyebrowStyle}" />
+                                    <Border CornerRadius="12" Padding="10" Background="{StaticResource NexusWellBrush}" Height="150">
+                                        <ScrollViewer>
+                                            <TextBlock x:Name="SystemLogBox" FontFamily="Consolas" FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap" />
+                                        </ScrollViewer>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="1" Style="{StaticResource BentoTileStyle}">
+                                <StackPanel Spacing="10" VerticalAlignment="Center">
+                                    <TextBlock Text="CHEVRON NEXUS • LOCAL-FIRST" Style="{StaticResource BentoEyebrowStyle}" />
+                                    <TextBlock Text="Private PC-to-Phone VR infrastructure owned completely by you. Zero cloud." FontSize="12" Foreground="#CBD5E1" TextWrapping="Wrap" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button Content="ChevronNexus.com" Click="OpenWebsite_Click" Background="#2B8DFF" Foreground="White" FontWeight="SemiBold" FontSize="12" CornerRadius="10" />
+                                        <Button Content="GitHub" Click="OpenGitHub_Click" Background="#0EA5E9" Foreground="White" FontWeight="SemiBold" FontSize="12" CornerRadius="10" />
+                                        <Button Content="IG" Click="OpenInstagram_Click" FontSize="12" CornerRadius="10" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </NavigationView>
+    </Grid>
+</Window>

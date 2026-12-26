@@ -1,0 +1,61 @@
+{
+  "jsonid": "input_profile",
+  "controller_type": "nexusvr_oculus_touch",
+  "device_class": "TrackedDeviceClass_Controller",
+  "resource_root": "nexusvr",
+  "driver_name": "nexusvr",
+  "input_bindingui_mode": "controller_handed",
+  "should_show_binding_errors": false,
+  "remapping": {},
+  "input_source": {
+    "/input/trigger": {
+      "type": "trigger",
+      "click": true,
+      "value": true,
+      "order": 1
+    },
+    "/input/grip": {
+      "type": "button",
+      "click": true,
+      "order": 2
+    },
+    "/input/a": {
+      "type": "button",
+      "click": true,
+      "order": 3
+    },
+    "/input/b": {
+      "type": "button",
+      "click": true,
+      "order": 4
+    },
+    "/input/x": {
+      "type": "button",
+      "click": true,
+      "order": 5
+    },
+    "/input/y": {
+      "type": "button",
+      "click": true,
+      "order": 6
+    },
+    "/input/system": {
+      "type": "button",
+      "click": true,
+      "order": 7
+    },
+    "/input/joystick": {
+      "type": "joystick",
+      "click": true,
+      "order": 8
+    },
+    "/pose/raw": {
+      "type": "pose",
+      "order": 9
+    },
+    "/output/haptic": {
+      "type": "vibration",
+      "order": 10
+    }
+  }
+}

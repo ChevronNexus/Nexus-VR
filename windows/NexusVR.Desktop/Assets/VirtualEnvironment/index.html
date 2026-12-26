@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Nexus VR 3D Virtual Environment</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0a0d12; font-family: "Segoe UI", system-ui, sans-serif; color: #eaf0f8; }
+  canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+  .hud-top {
+    position: absolute; top: 14px; left: 14px; right: 14px;
+    display: flex; justify-content: space-between; align-items: center; pointer-events: none; gap: 10px;
+  }
+  .badge {
+    background: rgba(12, 20, 35, 0.90); border: 1px solid rgba(56, 189, 248, 0.28);
+    border-radius: 10px; padding: 7px 13px; font-size: 12px; backdrop-filter: blur(10px);
+    display: flex; align-items: center; gap: 8px; box-shadow: 0 6px 24px rgba(0,0,0,0.55);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 8px #38bdf8; animation: pulse 2s infinite; }
+  .dot.live { background: #22c55e; box-shadow: 0 0 10px #22c55e; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.55} }
+  .hud-bottom {
+    position: absolute; bottom: 14px; left: 14px; right: 14px;
+    display: flex; justify-content: space-between; align-items: center; pointer-events: none;
+    font-size: 11px; color: #94a3b8; gap: 10px;
+  }
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div class="hud-top">
+  <div class="badge"><span id="statusDot" class="dot"></span><span id="roomTitle">3D Control Environment • Sci-Fi Studio</span></div>
+  <div class="badge" id="poseBadge">Yaw 0° • Pitch 0° • Roll 0° • IPD 63.5mm</div>
+</div>
+<div class="hud-bottom">
+  <div class="badge">Drag to Orbit 360° • Scroll to Zoom • Live Quaternion Sync</div>
+  <div class="badge" id="stereoBadge">Stereo Alignment: Standard • Play Area 2.2m</div>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById("scene");
+  const ctx = canvas.getContext("2d");
+
+  const state = {
+    theme: "diorama",
+    stereoPreview: false,
+    firstPerson: false,
+    ipdMm: 63.5,
+    playAreaMeters: 2.2,
+    trackingMode: "3DoF Game Rotation",
+    controllerOffset: 0.34,
+    quat: [0, 0, 0, 1],
+    yaw: 0, pitch: 0, roll: 0,
+    btnMask: 0,
+    stickX: 0, stickY: 0,
+    connected: false,
+    camYaw: 0.72,
+    camElev: 0.46,
+    camZoom: 1.0,
+    fpPos: [0, 0.35, 1.05],
+    time: 0
+  };
+
+  window.NexusEnv = {
+    updateState(jsonStr) {
+      try {
+        const d = typeof jsonStr === "string" ? JSON.parse(jsonStr) : jsonStr;
+        if (d.theme) state.theme = d.theme;
+        if (typeof d.stereoPreview === "boolean") state.stereoPreview = d.stereoPreview;
+        if (typeof d.firstPerson === "boolean") state.firstPerson = d.firstPerson;
+        if (typeof d.ipdMm === "number") state.ipdMm = d.ipdMm;
+        if (typeof d.playAreaMeters === "number") state.playAreaMeters = d.playAreaMeters;
+        if (d.trackingMode) state.trackingMode = d.trackingMode;
+        if (typeof d.controllerOffset === "number") state.controllerOffset = d.controllerOffset;
+        if (Array.isArray(d.quat) && d.quat.length === 4) state.quat = d.quat;
+        if (typeof d.yaw === "number") state.yaw = d.yaw;
+        if (typeof d.pitch === "number") state.pitch = d.pitch;
+        if (typeof d.roll === "number") state.roll = d.roll;
+        if (typeof d.btnMask === "number") state.btnMask = d.btnMask;
+        if (typeof d.stickX === "number") state.stickX = d.stickX;
+        if (typeof d.stickY === "number") state.stickY = d.stickY;
+        if (typeof d.connected === "boolean") state.connected = d.connected;
+
+        document.getElementById("statusDot").className = state.connected ? "dot live" : "dot";
+        const themeLabel = state.theme === "diorama" ? "Sci-Fi Studio" : state.theme === "cyber" ? "Cyber Grid Lab" : "Obsidian Void";
+        const modeTag = state.firstPerson ? " • 1st-Person VR POV" : "";
+        document.getElementById("roomTitle").textContent = `3D Control Environment • ${themeLabel}${modeTag}`;
+        document.getElementById("poseBadge").textContent =
+          `Yaw ${Math.round(state.yaw)}° • Pitch ${Math.round(state.pitch)}° • Roll ${Math.round(state.roll)}° • IPD ${state.ipdMm.toFixed(1)}mm`;
+        document.getElementById("stereoBadge").textContent =
+          `View: ${state.firstPerson ? "1st-Person Test POV" : (state.stereoPreview ? "Stereo Alignment" : "Orbit Overview")} • Play Area ${state.playAreaMeters.toFixed(1)}m`;
+      } catch (e) {}
+    },
+    resetCamera() {
+      state.camYaw = 0.72;
+      state.camElev = 0.46;
+      state.camZoom = 1.0;
+      state.fpPos = [0, 0.35, 1.05];
+    }
+  };
+
+  let dragging = false, lastX = 0, lastY = 0;
+  canvas.addEventListener("pointerdown", e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+  window.addEventListener("pointerup", () => dragging = false);
+  window.addEventListener("pointermove", e => {
+    if (!dragging) return;
+    state.camYaw -= (e.clientX - lastX) * 0.007;
+    state.camElev = Math.max(0.08, Math.min(1.3, state.camElev + (e.clientY - lastY) * 0.006));
+    lastX = e.clientX; lastY = e.clientY;
+  });
+  canvas.addEventListener("wheel", e => {
+    e.preventDefault();
+    state.camZoom = Math.max(0.5, Math.min(2.0, state.camZoom - e.deltaY * 0.0008));
+  }, { passive: false });
+
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(canvas.clientWidth * dpr);
+    canvas.height = Math.floor(canvas.clientHeight * dpr);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  // ── Math helpers ──────────────────────────────────────────────────────────
+  function normalize(v) {
+    const len = Math.hypot(v[0], v[1], v[2]) || 1;
+    return [v[0]/len, v[1]/len, v[2]/len];
+  }
+  function sub(a,b) { return [a[0]-b[0], a[1]-b[1], a[2]-b[2]]; }
+  function dot(a,b) { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2]; }
+  function cross(a,b) { return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]; }
+
+  function rotQuat(v, q) {
+    const [x,y,z]=[v[0],v[1],v[2]], [qx,qy,qz,qw]=q;
+    const ix=qw*x+qy*z-qz*y, iy=qw*y+qz*x-qx*z, iz=qw*z+qx*y-qy*x, iw=-qx*x-qy*y-qz*z;
+    return [ix*qw+iw*-qx+iy*-qz-iz*-qy, iy*qw+iw*-qy+iz*-qx-ix*-qz, iz*qw+iw*-qz+ix*-qy-iy*-qx];
+  }
+
+  function buildCamera() {
+    if (state.firstPerson) {
+      const forward = normalize(rotQuat([0, 0, -1], state.quat));
+      const rawUp = normalize(rotQuat([0, 1, 0], state.quat));
+      const right = normalize(cross(forward, rawUp));
+      const up = normalize(cross(right, forward));
+
+      // Walk/strafe inside room bounds using controller analog stick
+      if (Math.abs(state.stickX) > 0.08 || Math.abs(state.stickY) > 0.08) {
+        const flatFwd = normalize([forward[0], 0, forward[2]]);
+        const flatRight = normalize([right[0], 0, right[2]]);
+        const speed = 0.032;
+        state.fpPos[0] = Math.max(-1.45, Math.min(1.45, state.fpPos[0] + (flatRight[0]*state.stickX + flatFwd[0]*state.stickY)*speed));
+        state.fpPos[2] = Math.max(-1.45, Math.min(1.45, state.fpPos[2] + (flatRight[2]*state.stickX + flatFwd[2]*state.stickY)*speed));
+      }
+      return { camPos: state.fpPos, forward, right, up };
+    }
+    const dist = 6.0 / state.camZoom;
+    const ce = Math.cos(state.camElev), se = Math.sin(state.camElev);
+    const camPos = [Math.sin(state.camYaw)*ce*dist, se*dist - 0.1, Math.cos(state.camYaw)*ce*dist];
+    const target = [0, -0.15, 0];
+    const forward = normalize(sub(target, camPos));
+    const right = normalize(cross(forward, [0,1,0]));
+    const up = cross(right, forward);
+    return { camPos, forward, right, up };
+  }
+
+  function projectCam(pt, cam, w, h, offsetX, eyeShift) {
+    const rel = sub(pt, cam.camPos);
+    const vx = dot(rel, cam.right) - eyeShift;
+    const vy = dot(rel, cam.up);
+    const vz = dot(rel, cam.forward);
+    if (vz < 0.14) return null;
+    const fovFactor = state.firstPerson ? 0.65 : 0.90;
+    const scale = (Math.min(w,h) * fovFactor) / vz;
+    return [offsetX + w*0.5 + vx*scale, h*0.52 - vy*scale, vz];
+  }
+
+  // ── Polygon builder helpers ───────────────────────────────────────────────
+  /**
+   * Push a filled quad (4 world-space points, outward normal).
+   * Performs backface culling before pushing.
+   */
+  function pushQuad(faces, p0, p1, p2, p3, normal, fill, stroke, layer, cam) {
+    const toCam = sub(cam.camPos, p0);
+    if (dot(normal, toCam) <= 0) return;
+    faces.push({ pts: [p0,p1,p2,p3], fill, stroke, layer });
+  }
+
+  /**
+   * Axis-aligned box with per-face colours.
+   * cols: { top, bottom, front, back, left, right, side, edge }
+   * quat: optional rotation quaternion applied around box centre.
+   */
+  function buildBox(faces, cx, cy, cz, sx, sy, sz, cols, cam, quat=null, layer=1) {
+    const hx=sx*0.5, hy=sy*0.5, hz=sz*0.5;
+    const vs = [
+      [-hx,-hy,-hz],[hx,-hy,-hz],[hx,hy,-hz],[-hx,hy,-hz],
+      [-hx,-hy, hz],[hx,-hy, hz],[hx,hy, hz],[-hx,hy, hz]
+    ].map(v => { const r = quat ? rotQuat(v,quat) : v; return [r[0]+cx, r[1]+cy, r[2]+cz]; });
+    const faceDefs = [
+      { idx:[1,0,3,2], n:[0,0,-1], col: cols.back  || cols.side  },
+      { idx:[4,5,6,7], n:[0,0, 1], col: cols.front || cols.side  },
+      { idx:[3,7,6,2], n:[0, 1,0], col: cols.top                 },
+      { idx:[0,1,5,4], n:[0,-1,0], col: cols.bottom|| cols.side  },
+      { idx:[0,4,7,3], n:[-1,0,0], col: cols.left  || cols.side  },
+      { idx:[5,1,2,6], n:[ 1,0,0], col: cols.right || cols.side  }
+    ];
+    for (const d of faceDefs) {
+      const n = quat ? rotQuat(d.n, quat) : d.n;
+      pushQuad(faces, vs[d.idx[0]], vs[d.idx[1]], vs[d.idx[2]], vs[d.idx[3]], n, d.col, cols.edge||null, layer, cam);
+    }
+  }
+
+  /**
+   * Triangular prism (wedge) for roof overhangs / corner trim.
+   * axis: "x" | "z"  — which axis the ridge runs along.
+   */
+  function buildWedge(faces, cx, cy, cz, sx, sy, sz, fillTop, fillSide, fillEnd, cam, axis="z", layer=1) {
+    // For axis="z": ridge runs along Z, slope on X faces
+    // We just push the 5 faces manually
+    const hx=sx*0.5, hy=sy*0.5, hz=sz*0.5;
+    // Vertices: 0=BL-back, 1=BR-back, 2=top-back, 3=BL-front, 4=BR-front, 5=top-front
+    const vs = [
+      [cx-hx,cy-hy,cz-hz],[cx+hx,cy-hy,cz-hz],[cx,cy+hy,cz-hz],
+      [cx-hx,cy-hy,cz+hz],[cx+hx,cy-hy,cz+hz],[cx,cy+hy,cz+hz]
+    ];
+    const toCam0 = sub(cam.camPos, vs[0]);
+    // bottom
+    const nBot=[0,-1,0];
+    if(dot(nBot,toCam0)>0) faces.push({pts:[vs[0],vs[1],vs[4],vs[3]],fill:fillSide,stroke:null,layer});
+    // left slope
+    const nL=normalize([-hy,-hx,0]);
+    const tL=sub(cam.camPos,vs[0]);
+    if(dot(nL,tL)>0) faces.push({pts:[vs[0],vs[2],vs[5],vs[3]],fill:fillTop,stroke:null,layer});
+    // right slope
+    const nR=normalize([hy,-hx,0]);
+    const tR=sub(cam.camPos,vs[1]);
+    if(dot(nR,tR)>0) faces.push({pts:[vs[1],vs[4],vs[5],vs[2]],fill:fillTop,stroke:null,layer});
+    // back tri
+    const nBk=[0,0,-1], tBk=sub(cam.camPos,vs[0]);
+    if(dot(nBk,tBk)>0) faces.push({pts:[vs[0],vs[1],vs[2],vs[2]],fill:fillEnd,stroke:null,layer});
+    // front tri
+    const nFt=[0,0,1], tFt=sub(cam.camPos,vs[3]);
+    if(dot(nFt,tFt)>0) faces.push({pts:[vs[3],vs[5],vs[4],vs[4]],fill:fillEnd,stroke:null,layer});
+  }
+
+  // ── Render ────────────────────────────────────────────────────────────────
+  function renderView(w, h, offsetX, eyeShift) {
+    const cam = buildCamera();
+    const t = state.time;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(offsetX,0,w,h); ctx.clip();
+
+    // Background gradient – deep dark space
+    const bg = ctx.createRadialGradient(offsetX+w*0.5, h*0.42, 20, offsetX+w*0.5, h*0.5, Math.max(w,h)*0.9);
+    bg.addColorStop(0, "#182030"); bg.addColorStop(1, "#070b10");
+    ctx.fillStyle = bg; ctx.fillRect(offsetX,0,w,h);
+
+    const proj = p => projectCam(p, cam, w, h, offsetX, eyeShift);
+
+    // ── Cyber floor grid (subtle) ─────────────────────────────────────────
+    for (let i = -10; i <= 10; i++) {
+      ctx.strokeStyle = i===0 ? "rgba(56,189,248,0.22)" : "rgba(56,189,248,0.055)";
+      ctx.lineWidth=1;
+      const a=proj([i*0.60,-1.07,-10*0.60]), b=proj([i*0.60,-1.07,10*0.60]);
+      if(a&&b){ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();}
+      const c=proj([-10*0.60,-1.07,i*0.60]), d=proj([10*0.60,-1.07,i*0.60]);
+      if(c&&d){ctx.beginPath();ctx.moveTo(c[0],c[1]);ctx.lineTo(d[0],d[1]);ctx.stroke();}
+    }
+
+    const faces = [];
+
+    // ── Diorama Room ──────────────────────────────────────────────────────
+    // All geometry at true-scale; Y=0 at floor level, diorama sits on plinth.
+    // Room inner ~3.6×3.6×2.0 (W×H×D)
+    // Coordinate convention: X right, Y up, Z toward viewer
+    // Open corner is at +X/+Z; walls at −X (left) and −Z (back)
+
+    if (state.theme === "diorama" || true) {
+
+      // ── LAYER 0: ROOM SHELL ─────────────────────────────────────────────
+
+      // Plinth base (dark platform the room sits on)
+      buildBox(faces, 0,-1.10,0, 3.90,0.18,3.90, {
+        top:"#1e2d3d", side:"#111928", edge:"rgba(56,189,248,0.4)"
+      }, cam, null, 0);
+
+      // Floor (warm grey-green, slightly elevated)
+      buildBox(faces, 0,-1.00,0, 3.60,0.04,3.60, {
+        top:"#2d3f2e",   // dark green-grey like worn tiles
+        side:"#1e2d1f", edge:null
+      }, cam, null, 0);
+
+      // Floor tile lines (thin slightly lighter overlay boxes)
+      for(let ix=-1;ix<=1;ix++) for(let iz=-1;iz<=1;iz++) {
+        buildBox(faces, ix*1.0,-0.975,iz*1.0, 0.95,0.012,0.95, {
+          top:"#334534", side:"#1e2d1f", edge:"rgba(100,160,100,0.18)"
+        }, cam, null, 0);
+      }
+
+      // Back wall (−Z): teal/mint sci-fi panels
+      buildBox(faces, 0,0.0,-1.80, 3.60,2.08,0.14, {
+        front:"#2a5c5a",   // main teal face
+        top:"#3d7a74", side:"#1a3d3a", edge:null
+      }, cam, null, 0);
+
+      // Back wall panel trim (lighter horizontal stripe near ceiling)
+      buildBox(faces, 0,0.75,-1.80, 3.60,0.18,0.15, {
+        front:"#3d8a82", top:"#4a9a90", side:"#2a6660", edge:null
+      }, cam, null, 0);
+
+      // Back wall lower panel (darker band near floor)
+      buildBox(faces, 0,-0.60,-1.80, 3.60,0.52,0.15, {
+        front:"#1e4542", top:"#243f3c", side:"#162e2c", edge:null
+      }, cam, null, 0);
+
+      // Left wall (−X): same teal
+      buildBox(faces, -1.80,0.0,0, 0.14,2.08,3.60, {
+        right:"#2a5c5a",
+        top:"#3d7a74", side:"#1a3d3a", edge:null
+      }, cam, null, 0);
+
+      // Left wall panel trim
+      buildBox(faces, -1.80,0.75,0, 0.15,0.18,3.60, {
+        right:"#3d8a82", top:"#4a9a90", side:"#2a6660", edge:null
+      }, cam, null, 0);
+
+      // Left wall lower panel
+      buildBox(faces, -1.80,-0.60,0, 0.15,0.52,3.60, {
+        right:"#1e4542", top:"#243f3c", side:"#162e2c", edge:null
+      }, cam, null, 0);
+
+      // Ceiling (flush top, dark)
+      buildBox(faces, 0,1.06,0, 3.60,0.10,3.60, {
+        bottom:"#182424", top:"#0e1818", side:"#0e1818", edge:null
+      }, cam, null, 0);
+
+      // Ceiling recessed light strip (back wall)
+      buildBox(faces, 0,1.02,-1.60, 2.80,0.04,0.15, {
+        bottom:"#a8e8d8", top:"#5dcfc0", front:"#8addd0", side:"#3aada0", edge:null
+      }, cam, null, 0);
+
+      // Ceiling vent/panel trim (left wall)
+      buildBox(faces, -1.60,1.02,0, 0.15,0.04,2.20, {
+        bottom:"#a8e8d8", right:"#8addd0", side:"#3aada0", edge:null
+      }, cam, null, 0);
+
+      // Corner junction column (where back and left wall meet)
+      buildBox(faces, -1.76,0.0,-1.76, 0.22,2.08,0.22, {
+        top:"#1e4a46", right:"#265c56", front:"#265c56", side:"#162e2c", edge:null
+      }, cam, null, 0);
+
+      // ── LAYER 1: FURNITURE ──────────────────────────────────────────────
+
+      // ── DESK (against back wall, center-left) ──
+      // Desk surface
+      buildBox(faces, -0.55,-0.44,-1.38, 1.60,0.08,0.72, {
+        top:"#3a2e1e", front:"#2a2016", side:"#1e1810", edge:"rgba(200,160,80,0.25)"
+      }, cam, null, 1);
+      // Desk left leg
+      buildBox(faces, -1.26,-0.72,-1.38, 0.10,0.52,0.08, {
+        top:"#2c2416", side:"#1a1510", edge:null
+      }, cam, null, 1);
+      // Desk right leg
+      buildBox(faces, 0.16,-0.72,-1.38, 0.10,0.52,0.08, {
+        top:"#2c2416", side:"#1a1510", edge:null
+      }, cam, null, 1);
+      // Desk back modesty panel
+      buildBox(faces, -0.55,-0.60,-1.68, 1.60,0.36,0.08, {
+        front:"#2a2016", top:"#2c2416", side:"#1a1510", edge:null
+      }, cam, null, 1);
+
+      // Monitor stand + screen
+      buildBox(faces, -0.45,-0.26,-1.52, 0.08,0.26,0.08, {
+        top:"#1a1a1a", side:"#111111", edge:null
+      }, cam, null, 1);
+      buildBox(faces, -0.45,0.0,-1.56, 1.00,0.60,0.06, {
+        top:"#111c26", front:"#0d1620", back:"#141f2a", side:"#0a1018", edge:"rgba(56,189,248,0.6)"
+      }, cam, null, 1);
+      // Monitor screen glow (cyan display)
+      buildBox(faces, -0.45,0.0,-1.54, 0.90,0.50,0.03, {
+        top:"#1a9e96", front:"#1fc9be", back:"#148880", side:"#0d6e68", edge:"rgba(100,255,240,0.5)"
+      }, cam, null, 1);
+
+      // Keyboard on desk
+      buildBox(faces, -0.50,-0.39,-1.20, 0.80,0.025,0.26, {
+        top:"#1e2832", front:"#182030", side:"#111828", edge:"rgba(56,189,248,0.3)"
+      }, cam, null, 1);
+
+      // ── SHELVING UNIT (back wall, right side) ──
+      buildBox(faces, 0.80,-0.10,-1.70, 0.90,2.00,0.26, {
+        front:"#243a3a", top:"#2a4040", side:"#1a2e2e", edge:"rgba(80,180,170,0.3)"
+      }, cam, null, 1);
+      // Shelf boards (3 shelves)
+      [-0.60, -0.10, 0.42].forEach(sy => {
+        buildBox(faces, 0.80,sy,-1.57, 0.84,0.04,0.22, {
+          top:"#2f4c4a", front:"#243a38", side:"#1a2e2c", edge:null
+        }, cam, null, 1);
+      });
+      // Shelf items: small boxes
+      buildBox(faces, 0.72,-0.52,-1.60, 0.14,0.12,0.14, {
+        top:"#5a3a1a", side:"#3d2810", edge:null
+      }, cam, null, 1);
+      buildBox(faces, 0.90,-0.52,-1.60, 0.12,0.16,0.12, {
+        top:"#1a3a5a", side:"#102838", edge:null
+      }, cam, null, 1);
+      // Shelf glow strip
+      buildBox(faces, 0.80,-0.07,-1.60, 0.82,0.025,0.05, {
+        front:"#38bdf8", top:"#7dd3fc", side:"#0ea5e9", edge:null
+      }, cam, null, 1);
+
+      // ── COUCH / LOUNGE (left wall, against it) ──
+      // Seat cushion
+      buildBox(faces, -1.44,-0.70,0.60, 0.46,0.14,1.00, {
+        top:"#8c5a2a",  front:"#7a4e22", side:"#5a3818", edge:"rgba(255,180,80,0.2)"
+      }, cam, null, 1);
+      // Back cushion
+      buildBox(faces, -1.60,-0.44,0.60, 0.14,0.42,0.96, {
+        right:"#9c6530", top:"#8c5a2a", side:"#5a3818", edge:null
+      }, cam, null, 1);
+      // Couch base
+      buildBox(faces, -1.44,-0.84,0.60, 0.46,0.14,1.08, {
+        top:"#4a3018", front:"#3a2410", side:"#2a1a0c", edge:null
+      }, cam, null, 1);
+      // Armrests
+      buildBox(faces, -1.44,-0.60,0.08, 0.46,0.14,0.08, {
+        top:"#9c6530", front:"#7a4e22", side:"#5a3818", edge:null
+      }, cam, null, 1);
+      buildBox(faces, -1.44,-0.60,1.14, 0.46,0.14,0.08, {
+        top:"#9c6530", front:"#7a4e22", side:"#5a3818", edge:null
+      }, cam, null, 1);
+
+      // ── PLANTS (decorative corners / wall) ──
+      // Large plant: tall leaves beside couch
+      buildBox(faces, -1.26,-0.78,1.42, 0.22,0.46,0.22, {
+        top:"#2a4820", front:"#1e3818", side:"#162c10", edge:null
+      }, cam, null, 1); // Pot
+      buildBox(faces, -1.26,-0.42,1.42, 0.14,0.56,0.14, {
+        top:"#3a7028", front:"#2e5820", side:"#224416", edge:null
+      }, cam, null, 1); // Stem
+      // Fan-out leafy tops (a few thin wide boxes)
+      [[-0.10,0.18,-0.05],[0.08,0.14,0.08],[-0.08,0.22,0.06]].forEach(([dx,dy,dz]) => {
+        buildBox(faces, -1.26+dx,-0.10+dy,1.42+dz, 0.28,0.04,0.22, {
+          top:"#4a9030", front:"#3a7028", side:"#2e5820", edge:null
+        }, cam, null, 1);
+      });
+
+      // Small plant pot on desk
+      buildBox(faces, 0.08,-0.40,-1.46, 0.10,0.10,0.10, {
+        top:"#5a3818", front:"#4a2e12", side:"#3a2410", edge:null
+      }, cam, null, 1);
+      buildBox(faces, 0.08,-0.32,-1.46, 0.08,0.12,0.08, {
+        top:"#4a9030", front:"#3a7028", side:"#2e5820", edge:null
+      }, cam, null, 1);
+
+      // ── WINDOW PORTAL: Left wall ──
+      buildBox(faces, -1.76,0.18,-0.52, 0.06,0.72,0.86, {
+        right:"#b8f0ea", top:"#6addd4", side:"#2a9088", edge:"#38bdf8"
+      }, cam, null, 1);
+      // Window glow fill
+      buildBox(faces, -1.73,0.18,-0.52, 0.03,0.64,0.78, {
+        right:"#88eae2", top:"#4ad8d0", side:"#2ab0a8", edge:null
+      }, cam, null, 1);
+
+      // ── WINDOW PORTAL: Back wall ──
+      buildBox(faces, 0.80,0.18,-1.76, 0.86,0.72,0.06, {
+        front:"#b8f0ea", top:"#6addd4", side:"#2a9088", edge:"#38bdf8"
+      }, cam, null, 1);
+      buildBox(faces, 0.80,0.18,-1.73, 0.78,0.64,0.03, {
+        front:"#88eae2", top:"#4ad8d0", side:"#2ab0a8", edge:null
+      }, cam, null, 1);
+
+      // ── TECH PANELS on walls ──
+      // Left wall small control panel
+      buildBox(faces, -1.73,-0.20,0.0, 0.04,0.30,0.50, {
+        right:"#1a3a3a", top:"#2a5050", side:"#102828", edge:"rgba(56,189,248,0.4)"
+      }, cam, null, 1);
+      buildBox(faces, -1.71,-0.20,0.0, 0.03,0.22,0.42, {
+        right:"#0d2d2d", top:"#1a4040", side:"#081e1e", edge:null
+      }, cam, null, 1);
+      // Blinking led on panel
+      const ledBlink = Math.sin(t * 3.0) > 0 ? "#22c55e" : "#166534";
+      buildBox(faces, -1.71,-0.14,-0.12, 0.025,0.04,0.04, {
+        right:ledBlink, top:ledBlink, side:ledBlink, edge:null
+      }, cam, null, 1);
+      buildBox(faces, -1.71,-0.14,0.08, 0.025,0.04,0.04, {
+        right:"#f59e0b", top:"#f59e0b", side:"#d97706", edge:null
+      }, cam, null, 1);
+
+      // ── VR EQUIPMENT RACK (back wall, far right) ──
+      buildBox(faces, 1.22,-0.10,-1.72, 0.52,2.00,0.22, {
+        front:"#1e2e2e", top:"#283c3c", side:"#141e1e", edge:"rgba(56,189,248,0.25)"
+      }, cam, null, 1);
+      buildBox(faces, 1.22,0.30,-1.62, 0.44,0.22,0.08, {
+        front:"#38bdf8", top:"#7dd3fc", side:"#0284c7", edge:null
+      }, cam, null, 1);
+      buildBox(faces, 1.22,-0.20,-1.62, 0.44,0.14,0.08, {
+        front:"#141e2a", top:"#1e2e3a", side:"#0a1216", edge:"rgba(56,189,248,0.6)"
+      }, cam, null, 1);
+
+      // ── PLAY AREA RUG ──
+      buildBox(faces, 0.22,-1.00,0.26, 1.90,0.025,1.90, {
+        top:"#162535", side:"#0e1a28", edge:"rgba(56,189,248,0.5)"
+      }, cam, null, 0);
+
+      // ── LAYER 2: HMD + CONTROLLERS ─────────────────────────────────────
+
+      const bob = Math.sin(t * 2.0) * 0.022;
+      const hmdY = 0.30 + bob;
+      const q = state.quat;
+
+      if (!state.firstPerson) {
+        // HMD shell (hidden in 1st-person POV so camera doesn't clip inside)
+        buildBox(faces, 0,hmdY,0, 0.70,0.33,0.38, {
+          top:"#2c3c54", front:"#101828", back:"#1e2e44", side:"#1e2e44", edge:"#38bdf8"
+        }, cam, q, 2);
+
+        // Top strap bar
+        const strap = rotQuat([0,0.21,0], q);
+        buildBox(faces, strap[0],hmdY+strap[1],strap[2], 0.08,0.06,0.42, {
+          top:"#243040", side:"#1a2436", edge:"rgba(56,189,248,0.4)"
+        }, cam, q, 2);
+
+        // Visor faceplate
+        const vOff = rotQuat([0,0,-0.20], q);
+        buildBox(faces, vOff[0],hmdY+vOff[1],vOff[2], 0.62,0.22,0.04, {
+          top:"#7dd3fc",
+          front: state.connected ? "#22c55e" : "#2b8dff",
+          back:  state.connected ? "#22c55e" : "#2b8dff",
+          side:"#0ea5e9", edge:"#e0f2fe"
+        }, cam, q, 2);
+
+        // Stereo eye lenses
+        if (state.stereoPreview) {
+          const ipdH = (state.ipdMm/1000)*1.8;
+          const lO = rotQuat([-ipdH,0,0.20], q);
+          const rO = rotQuat([ ipdH,0,0.20], q);
+          buildBox(faces, lO[0],hmdY+lO[1],lO[2], 0.17,0.17,0.04, {
+            top:"#38bdf8", front:"#38bdf8", back:"#38bdf8", side:"#0284c7", edge:"#fff"
+          }, cam, q, 2);
+          buildBox(faces, rO[0],hmdY+rO[1],rO[2], 0.17,0.17,0.04, {
+            top:"#38bdf8", front:"#38bdf8", back:"#38bdf8", side:"#0284c7", edge:"#fff"
+          }, cam, q, 2);
+        }
+      }
+
+      // Controllers (follow player hands in 1st-person or pedestal in orbit view)
+      const triggerOn = (state.btnMask & 1) !== 0;
+      const gripOn    = (state.btnMask & 2) !== 0;
+      const ctrlGlow  = triggerOn ? "#38bdf8" : (gripOn ? "#22c55e" : "#334155");
+      const cOff = state.controllerOffset;
+      if (state.firstPerson) {
+        const lHand = [
+          state.fpPos[0] + cam.forward[0]*0.55 - cam.right[0]*cOff*0.65 - cam.up[0]*0.26,
+          state.fpPos[1] + cam.forward[1]*0.55 - cam.right[1]*cOff*0.65 - cam.up[1]*0.26,
+          state.fpPos[2] + cam.forward[2]*0.55 - cam.right[2]*cOff*0.65 - cam.up[2]*0.26
+        ];
+        const rHand = [
+          state.fpPos[0] + cam.forward[0]*0.55 + cam.right[0]*cOff*0.65 - cam.up[0]*0.26,
+          state.fpPos[1] + cam.forward[1]*0.55 + cam.right[1]*cOff*0.65 - cam.up[1]*0.26,
+          state.fpPos[2] + cam.forward[2]*0.55 + cam.right[2]*cOff*0.65 - cam.up[2]*0.26
+        ];
+        buildBox(faces, lHand[0], lHand[1], lHand[2], 0.10,0.22,0.10, {
+          top:"#38bdf8", front:ctrlGlow, side:"#1e293b", edge: gripOn ? "#22c55e" : "#7dd3fc"
+        }, cam, q, 2);
+        buildBox(faces, rHand[0], rHand[1], rHand[2], 0.10,0.22,0.10, {
+          top:"#38bdf8", front:ctrlGlow, side:"#1e293b", edge: triggerOn ? "#22c55e" : "#7dd3fc"
+        }, cam, q, 2);
+      } else {
+        buildBox(faces, -cOff+state.stickX*0.12, -0.24, 0.24-state.stickY*0.12, 0.14,0.36,0.14, {
+          top:"#38bdf8", front:ctrlGlow, right:"#1e2d44", left:"#1e2d44", side:"#1e293b",
+          edge: gripOn ? "#22c55e" : "#7dd3fc"
+        }, cam, null, 2);
+        buildBox(faces, cOff+state.stickX*0.12, -0.24, 0.24-state.stickY*0.12, 0.14,0.36,0.14, {
+          top:"#38bdf8", front:ctrlGlow, right:"#1e2d44", left:"#1e2d44", side:"#1e293b",
+          edge: triggerOn ? "#22c55e" : "#7dd3fc"
+        }, cam, null, 2);
+      }
+    }
+
+    // ── Depth-layered painter's sort ──────────────────────────────────────
+    const projectedFaces = [];
+    for (const f of faces) {
+      const p2d = f.pts.map(proj);
+      if (p2d.some(v => v === null)) continue;
+      const avgDepth = p2d.reduce((s,v)=>s+v[2],0) / p2d.length;
+      projectedFaces.push({ p2d, fill:f.fill, stroke:f.stroke, layer:f.layer, depth:avgDepth });
+    }
+    projectedFaces.sort((a,b) => a.layer !== b.layer ? a.layer - b.layer : b.depth - a.depth);
+
+    for (const f of projectedFaces) {
+      ctx.beginPath();
+      ctx.moveTo(f.p2d[0][0], f.p2d[0][1]);
+      for (let i=1; i<f.p2d.length; i++) ctx.lineTo(f.p2d[i][0], f.p2d[i][1]);
+      ctx.closePath();
+      ctx.fillStyle = f.fill;
+      ctx.fill();
+      if (f.stroke) {
+        ctx.strokeStyle = f.stroke;
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+      }
+    }
+
+    // ── Play-area chaperone ───────────────────────────────────────────────
+    const halfPlay = state.playAreaMeters * 0.455;
+    const playCorners = [
+      [-halfPlay,-0.98,-halfPlay],[halfPlay,-0.98,-halfPlay],
+      [halfPlay,-0.98,halfPlay],[-halfPlay,-0.98,halfPlay]
+    ].map(proj);
+    if (playCorners.every(Boolean)) {
+      ctx.strokeStyle = "rgba(56,189,248,0.80)";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      playCorners.forEach((p,i) => i===0 ? ctx.moveTo(p[0],p[1]) : ctx.lineTo(p[0],p[1]));
+      ctx.closePath(); ctx.stroke();
+      // Corner tick marks
+      playCorners.forEach(p => {
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(p[0]-3, p[1]-3, 6, 6);
+      });
+    }
+
+    // ── Gaze ray from HMD visor ───────────────────────────────────────────
+    const gStart = proj([0, hmdY||0.30, 0]);
+    const gDir = rotQuat([0,0,-1.30], state.quat);
+    const gEnd = proj([gDir[0], (hmdY||0.30)+gDir[1], gDir[2]]);
+    if (gStart && gEnd) {
+      ctx.strokeStyle = state.connected ? "rgba(34,197,94,0.90)" : "rgba(56,189,248,0.90)";
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([6,4]);
+      ctx.beginPath(); ctx.moveTo(gStart[0],gStart[1]); ctx.lineTo(gEnd[0],gEnd[1]); ctx.stroke();
+      ctx.setLineDash([]);
+      // Dot at tip
+      if (gEnd) {
+        ctx.fillStyle = state.connected ? "#22c55e" : "#38bdf8";
+        ctx.beginPath(); ctx.arc(gEnd[0],gEnd[1],3.5,0,Math.PI*2); ctx.fill();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  // We need hmdY accessible in gaze ray scope — hoist
+  let hmdY = 0.30;
+
+  function loop(ts) {
+    state.time = ts * 0.001;
+    hmdY = 0.30 + Math.sin(state.time * 2.0) * 0.022;
+    const w = canvas.width, h = canvas.height;
+    if (w > 0 && h > 0) {
+      if (state.stereoPreview) {
+        const half = Math.floor(w/2);
+        const ipdShift = (state.ipdMm/1000)*1.4;
+        renderView(half, h, 0, -ipdShift);
+        renderView(w-half, h, half, ipdShift);
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(half-1, 0, 2, h);
+      } else {
+        renderView(w, h, 0, 0);
+      }
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

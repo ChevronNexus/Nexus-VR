@@ -1,0 +1,15 @@
+{
+  "alwaysActivate": false,
+  "name": "nexusvr",
+  "directory": "",
+  "resourceOnly": false,
+  "hmd_presence": [
+    "*.*"
+  ],
+  "driver_settings": {
+    "driver_nexusvr": {
+      "enable": true,
+      "loadPriority": 100
+    }
+  }
+}

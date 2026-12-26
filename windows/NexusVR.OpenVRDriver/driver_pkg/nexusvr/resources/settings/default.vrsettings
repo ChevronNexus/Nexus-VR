@@ -1,0 +1,13 @@
+{
+  "driver_nexusvr": {
+    "enable": true,
+    "displayWidth": 2400,
+    "displayHeight": 1080,
+    "refreshRateHz": 90,
+    "fovHorizontalDeg": 100,
+    "ipdMeters": 0.0635,
+    "standingEyeHeightMeters": 1.55,
+    "controllerSpacingMeters": 0.34,
+    "standbyTrackingAllowed": true
+  }
+}

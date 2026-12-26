@@ -1,0 +1,56 @@
+# Build outputs & binaries
+**/bin/
+**/obj/
+**/build/
+*.exe
+*.dll
+*.lib
+*.pdb
+*.exp
+*.ilk
+*.obj
+*.o
+*.a
+*.so
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Android / Gradle / IDE caches
+android/.gradle/
+android/.kotlin/
+android/local.properties
+android/.idea/
+*.iml
+.gradle/
+captures/
+
+# Visual Studio / .NET / WinUI caches
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+windows/NexusVR.Desktop/AppPackages/
+windows/NexusVR.Desktop/BundleArtifacts/
+*.msix
+*.appx
+*.cer
+
+# Keep source manifests and input profiles inside driver_pkg
+!windows/NexusVR.OpenVRDriver/driver_pkg/nexusvr/driver.vrdrivermanifest
+!windows/NexusVR.OpenVRDriver/driver_pkg/nexusvr/resources/
+!windows/NexusVR.OpenVRDriver/driver_pkg/nexusvr/resources/**
+
+# Keep gradle wrapper jar
+!android/gradle/wrapper/gradle-wrapper.jar
+
+# OS & temporary artifacts
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+temp/
+tmp/
+scratch/

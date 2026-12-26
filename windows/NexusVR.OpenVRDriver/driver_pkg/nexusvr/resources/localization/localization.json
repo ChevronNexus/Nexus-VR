@@ -1,0 +1,15 @@
+[
+  {
+    "language_tag": "en_US",
+    "/input/trigger": "Trigger",
+    "/input/grip": "Grip",
+    "/input/a": "A Button",
+    "/input/b": "B Button",
+    "/input/x": "X Button",
+    "/input/y": "Y Button",
+    "/input/system": "Menu / System",
+    "/input/joystick": "Thumbstick",
+    "/pose/raw": "Controller Pose",
+    "/output/haptic": "Haptics"
+  }
+]
