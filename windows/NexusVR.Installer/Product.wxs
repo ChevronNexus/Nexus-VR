@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi"
+     xmlns:util="http://schemas.microsoft.com/wix/UtilExtension">
+
+  <Product Id="*"
+           Name="Nexus VR Desktop"
+           Language="1033"
+           Version="$(var.ProductVersion)"
+           Manufacturer="Chevron Nexus"
+           UpgradeCode="643C329A-8787-4146-8550-C535EB482012">
+
+    <Package InstallerVersion="500"
+             Compressed="yes"
+             InstallScope="perUser"
+             InstallPrivileges="limited"
+             Platform="x64"
+             Description="Nexus VR Desktop — Local-first PC VR Bento Host"
+             Comments="WinUI 3 Bento Host, Native MediaPipeline (NVENC/QSV/AMF + WASAPI), and OpenVR SteamVR Driver"
+             Manufacturer="Chevron Nexus" />
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed."
+                  AllowSameVersionUpgrades="yes" />
+
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <!-- Application Icon & Add/Remove Programs Metadata -->
+    <Icon Id="NexusVRIcon.ico" SourceFile="$(var.AssetsBuildDir)\NexusVR.ico" />
+    <Property Id="ARPPRODUCTICON" Value="NexusVRIcon.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/ChevronNexus/Nexus-VR" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/ChevronNexus/Nexus-VR" />
+    <Property Id="ARPCOMMENTS" Value="Turn your Android phone into a local-first PC VR headset over USB-C or 5 GHz Wi-Fi." />
+    <SetProperty Id="ARPINSTALLLOCATION" Value="[INSTALLFOLDER]" After="CostFinalize" />
+
+    <!-- Preserve custom install folder on upgrade and remember WebView2 cache path for clean uninstall -->
+    <Property Id="INSTALLFOLDER" Secure="yes">
+      <RegistrySearch Id="FindPreviousInstallDir"
+                      Root="HKCU"
+                      Key="Software\ChevronNexus\NexusVR"
+                      Name="InstallDir"
+                      Type="raw" />
+    </Property>
+    <Property Id="WEBVIEW2_CACHE_DIR" Secure="yes">
+      <RegistrySearch Id="FindWebView2CacheDir"
+                      Root="HKCU"
+                      Key="Software\ChevronNexus\NexusVR"
+                      Name="WebView2CacheDir"
+                      Type="raw" />
+    </Property>
+
+    <!-- WiX UI Wizard (Per-User customizable directory + Launch checkbox) -->
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch Nexus VR Desktop" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <Property Id="WixShellExecTarget" Value="[#NexusVRDesktopExe]" />
+    <CustomAction Id="LaunchApplication"
+                  BinaryKey="WixCA"
+                  DllEntry="WixShellExec"
+                  Impersonate="yes" />
+
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.AssetsBuildDir)\License.rtf" />
+    <WixVariable Id="WixUIBannerBmp" Value="$(var.AssetsBuildDir)\WixUIBanner.bmp" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(var.AssetsBuildDir)\WixUIDialog.bmp" />
+
+    <UI>
+      <UIRef Id="WixUI_InstallDir" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchApplication">
+        WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed
+      </Publish>
+    </UI>
+
+    <!-- Target Directory Layout (Per-User: %LocalAppData%\Programs\Nexus VR) -->
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="LocalProgramsFolder" Name="Programs">
+          <Directory Id="INSTALLFOLDER" Name="Nexus VR" />
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="ApplicationProgramsFolder" Name="Nexus VR" />
+      </Directory>
+      <Directory Id="DesktopFolder" />
+    </Directory>
+
+    <!-- Primary Executable, HKCU KeyPath & Clean Folder Removal -->
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Component Id="MainExecutableComponent" Guid="A7F15C28-D0F3-420A-91DF-6C8C4E0D902A">
+        <RegistryValue Root="HKCU"
+                       Key="Software\ChevronNexus\NexusVR"
+                       Name="Installed"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+        <RegistryValue Root="HKCU"
+                       Key="Software\ChevronNexus\NexusVR"
+                       Name="InstallDir"
+                       Type="string"
+                       Value="[INSTALLFOLDER]" />
+        <RegistryValue Root="HKCU"
+                       Key="Software\ChevronNexus\NexusVR"
+                       Name="WebView2CacheDir"
+                       Type="string"
+                       Value="[INSTALLFOLDER]NexusVR.Desktop.exe.WebView2" />
+        <File Id="NexusVRDesktopExe"
+              Name="NexusVR.Desktop.exe"
+              Source="$(var.MainExePath)" />
+        <RemoveFolder Id="RemoveLocalProgramsFolder" Directory="LocalProgramsFolder" On="uninstall" />
+        <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+        <util:RemoveFolderEx Id="CleanWebView2CacheOnUninstall"
+                             On="uninstall"
+                             Property="WEBVIEW2_CACHE_DIR" />
+      </Component>
+    </DirectoryRef>
+
+    <!-- Start Menu Shortcut -->
+    <DirectoryRef Id="ApplicationProgramsFolder">
+      <Component Id="StartMenuShortcutComponent" Guid="91B7C59E-3C8E-4D17-9A14-4F91D6E6B7B1">
+        <RegistryValue Root="HKCU"
+                       Key="Software\ChevronNexus\NexusVR"
+                       Name="StartMenuShortcut"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+        <Shortcut Id="StartMenuShortcut"
+                  Name="Nexus VR Desktop"
+                  Description="Turn your Android phone into a local-first PC VR headset"
+                  Target="[INSTALLFOLDER]NexusVR.Desktop.exe"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="NexusVRIcon.ico" />
+        <RemoveFolder Id="RemoveApplicationProgramsFolder"
+                      Directory="ApplicationProgramsFolder"
+                      On="uninstall" />
+      </Component>
+    </DirectoryRef>
+
+    <!-- Desktop Shortcut -->
+    <DirectoryRef Id="DesktopFolder">
+      <Component Id="DesktopShortcutComponent" Guid="C2E3F812-8421-462D-B8A9-819C1C3D02A3">
+        <RegistryValue Root="HKCU"
+                       Key="Software\ChevronNexus\NexusVR"
+                       Name="DesktopShortcut"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+        <Shortcut Id="DesktopShortcut"
+                  Name="Nexus VR Desktop"
+                  Description="Launch Nexus VR Desktop"
+                  Target="[INSTALLFOLDER]NexusVR.Desktop.exe"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="NexusVRIcon.ico" />
+      </Component>
+    </DirectoryRef>
+
+    <Feature Id="MainApplication"
+             Title="Nexus VR Desktop"
+             Description="WinUI 3 Desktop Host, native hardware media encoder, and OpenVR SteamVR driver."
+             Level="1"
+             ConfigurableDirectory="INSTALLFOLDER"
+             AllowAdvertise="no"
+             Absent="disallow">
+      <ComponentRef Id="MainExecutableComponent" />
+      <ComponentRef Id="StartMenuShortcutComponent" />
+      <ComponentRef Id="DesktopShortcutComponent" />
+      <ComponentGroupRef Id="HarvestedRuntimeFiles" />
+    </Feature>
+
+  </Product>
+</Wix>
