@@ -37,6 +37,12 @@ windows/NexusVR.Desktop/BundleArtifacts/
 *.msix
 *.appx
 *.cer
+*.msi
+*.cab
+*.wixobj
+*.wixpdb
+windows/NexusVR.Installer/build/
+windows/NexusVR.Installer/out/
 
 # Keep source manifests and input profiles inside driver_pkg
 !windows/NexusVR.OpenVRDriver/driver_pkg/nexusvr/driver.vrdrivermanifest
